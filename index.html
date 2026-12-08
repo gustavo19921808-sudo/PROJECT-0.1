@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>ERA Demo: réplica educativa de una mini app cripto</title>
-<meta name="claude:search" content="Maqueta educativa de una mini app de Telegram para cripto con cinco pestañas: cartera, trading, rendimientos, socios y menú. Todos los datos son simulados. Incluye una calculadora de interés compuesto diario y una tabla de comisiones multinivel para entender cómo funcionan estas plataformas.">
+<meta name="claude:search" content="Maqueta educativa de una mini app de Telegram para cripto con cinco pestañas: cartera, trading, rendimientos, socios y menú. Incluye simulador de posiciones con apalancamiento 1x-200x, calculadora de interés compuesto y tabla de comisiones multinivel.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
@@ -27,10 +27,14 @@ h1 button{font-size:13px}
 .big{font-size:34px;font-weight:700;letter-spacing:-.5px}
 button{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;cursor:pointer}
 button.pri{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:600}
-button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+button.long{background:#165b3d;border-color:#228b5d;color:#fff;font-weight:600}
+button.short{background:#6e232c;border-color:#a83240;color:#fff;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
 .row{display:flex;gap:8px}.row>*{flex:1}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
-.grid2 .card{margin:0;padding:14px}
+.grid2 .card{margin:0;padding:14px;cursor:pointer}
+.pair-chip{display:inline-block;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:13px;font-weight:600;margin:0 6px 6px 0;cursor:pointer}
+.pair-chip.active{border-color:var(--ac);background:var(--ic);color:var(--ac)}
 .item{display:flex;align-items:center;gap:12px;padding:13px 0;border-top:1px solid var(--line);cursor:pointer}
 .item:first-child{border-top:0}.item i{width:38px;height:38px;border-radius:11px;background:var(--ic);display:grid;place-items:center;font-style:normal;color:var(--ac)}
 .item div{flex:1}.item small{display:block;color:var(--mu)}
@@ -40,13 +44,16 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px so
 .hero h2{font-size:26px;margin:4px 0 6px}
 .heat{display:flex;flex-wrap:wrap;gap:4px}.heat div{border-radius:8px;padding:10px 6px;text-align:center;font-weight:700;font-size:13px;color:#fff;flex:1 1 28%}
 .heat small{display:block;font-weight:500;font-size:11px}
+.stat-line{display:flex;justify-content:space-between;font-size:13px;padding:5px 0;border-top:1px solid var(--line)}
+.stat-line:first-of-type{border-top:0}
+.pos-card{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:7px 4px;text-align:left;border-top:1px solid var(--line)}th{color:var(--mu);font-weight:500;border-top:0}
 nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom,0px));width:min(456px,calc(100% - 24px));display:flex;background:var(--card);border:1px solid var(--ac);border-radius:30px;padding:6px}
 nav button{flex:1;border:0;background:none;border-radius:24px;font-size:11px;padding:8px 2px;color:var(--mu)}
 nav button span{display:block;font-size:19px}nav button[aria-current="true"]{background:var(--ic);color:var(--ac)}
 .modal{position:fixed;inset:0;background:#000a;display:flex;align-items:flex-end;justify-content:center;z-index:5}
 .sheet{background:var(--card);width:min(480px,100%);border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom,0px));max-height:90vh;overflow:auto}
-label{display:block;margin:12px 0 4px;color:var(--mu);font-size:13px}
+label{display:block;margin:10px 0 4px;color:var(--mu);font-size:13px}
 input[type=number]{width:100%;font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px}
 input[type=range]{width:100%;accent-color:var(--ac)}
 .warn{background:#3b1515;color:#ffb4b4;border-radius:12px;padding:10px 12px;font-size:13.5px;margin-top:12px}
@@ -62,7 +69,7 @@ input[type=range]{width:100%;accent-color:var(--ac)}
   <div class="sp"></div>
   <button class="av" id="hdrAv" onclick="S.view='menu';go();window.scrollTo(0,0)" aria-label="Abrir perfil">U</button>
 </header>
-<div class="demo">Maqueta para aprender. Los precios, saldos y comisiones son simulados y no hay dinero real.</div>
+<div class="demo">Simulador educativo de futuros/apalancamiento (1x–200x). Los saldos y órdenes son de práctica; el apalancamiento alto conlleva riesgo extremo de liquidación.</div>
 <main id="v"></main>
 </div>
 <nav id="nav" aria-label="Secciones"></nav>
@@ -90,7 +97,7 @@ var profile={
 };
 
 var storageKey="era_demo_state_"+profile.id;
-var S={bal:100,hide:false,view:"cartera",history:[]};
+var S={bal:500,hide:false,view:"cartera",history:[],positions:[],pair:"BTC",lev:10,margin:50};
 try{
   var saved=localStorage.getItem(storageKey);
   if(saved){
@@ -98,17 +105,38 @@ try{
     if(typeof parsed.bal==="number")S.bal=parsed.bal;
     if(typeof parsed.hide==="boolean")S.hide=parsed.hide;
     if(Array.isArray(parsed.history))S.history=parsed.history;
+    if(Array.isArray(parsed.positions))S.positions=parsed.positions;
+    if(typeof parsed.pair==="string")S.pair=parsed.pair;
+    if(typeof parsed.lev==="number")S.lev=Math.min(200,Math.max(1,parsed.lev));
+    if(typeof parsed.margin==="number")S.margin=parsed.margin;
   }
 }catch(e){}
 
 function saveState(){
-  try{localStorage.setItem(storageKey,JSON.stringify({bal:S.bal,hide:S.hide,history:S.history}))}catch(e){}
+  try{
+    localStorage.setItem(storageKey,JSON.stringify({
+      bal:S.bal,hide:S.hide,history:S.history,positions:S.positions,pair:S.pair,lev:S.lev,margin:S.margin
+    }));
+  }catch(e){}
 }
 
-var A=[["BTC","Bitcoin",46441.78],["ETH","Ethereum",1413.22],["SOL","Solana",59.1],["GRAM","Gram",0.765621]];
-var H=[["BTC",-2.2],["ETH",-2.75],["SOL",-1.89],["XRP",-0.27],["BNB",-2.25],["HYPE",-0.66],["ZEC",-1.76],["NEAR",6.48],["DOGE",-1.56],["TRUMP",0.95],["ENA",2.52],["XAUT",0.52],["LTC",0.93]];
+var A=[
+  ["BTC","Bitcoin",46441.78],
+  ["ETH","Ethereum",1413.22],
+  ["SOL","Solana",59.10],
+  ["BNB","BNB Chain",625.00],
+  ["HYPE","Hyperliquid",28.40]
+];
+var H=[["BTC",-2.2],["ETH",-2.75],["SOL",-1.89],["BNB",-2.25],["HYPE",-0.66],["XRP",-0.27],["ZEC",-1.76],["NEAR",6.48],["DOGE",-1.56],["TRUMP",0.95],["ENA",2.52],["XAUT",0.52],["LTC",0.93]];
 var hist=A.map(function(a){var p=[],v=a[2];for(var i=0;i<24;i++){v*=1+(Math.random()-.5)*.012;p.push(v)}return p});
 var LV=[10,6,4,3,2,2,1,1,1,0.5];
+
+function getPrice(sym){
+  var idx=A.findIndex(function(x){return x[0]===sym});
+  if(idx<0)return 0;
+  var arr=hist[idx];
+  return arr[arr.length-1];
+}
 
 function f(n,d){return n.toLocaleString("es",{minimumFractionDigits:d,maximumFractionDigits:d})}
 function toast(t){var e=document.getElementById("toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(function(){e.style.display="none"},2200)}
@@ -124,18 +152,112 @@ function copyRef(){
   }
 }
 
+function openPos(side){
+  var m=Math.max(0,+document.getElementById("trMargin").value||0);
+  var l=Math.min(200,Math.max(1,parseInt(document.getElementById("trLev").value,10)||1));
+  var px=getPrice(S.pair);
+  if(m<=0||m>S.bal){toast("Margen no válido o saldo insuficiente");return}
+  S.bal-=m;
+  S.margin=m;
+  S.lev=l;
+  var notional=m*l;
+  var qty=notional/px;
+  var liqPx=side==="LONG" ? px*(1 - 0.9/l) : px*(1 + 0.9/l);
+  S.positions.unshift({
+    id:Date.now(),
+    pair:S.pair,
+    side:side,
+    lev:l,
+    margin:m,
+    entry:px,
+    qty:qty,
+    liq:Math.max(0,liqPx)
+  });
+  addHist(side+" "+S.pair+" ("+l+"x)",m);
+  saveState();
+  go();
+  toast(side+" abierto en "+S.pair+" "+l+"x");
+}
+
+function closePos(id){
+  var idx=S.positions.findIndex(function(p){return p.id===id});
+  if(idx<0)return;
+  var pos=S.positions[idx];
+  var cur=getPrice(pos.pair);
+  var rawPnl=pos.side==="LONG" ? (cur-pos.entry)*pos.qty : (pos.entry-cur)*pos.qty;
+  var returned=Math.max(0,pos.margin+rawPnl);
+  S.bal+=returned;
+  S.positions.splice(idx,1);
+  addHist("Cierre "+pos.pair+" ("+(rawPnl>=0?"+":"")+f(rawPnl,2)+"$)",returned);
+  saveState();
+  go();
+  toast("Posición cerrada: "+(rawPnl>=0?"+":"")+f(rawPnl,2)+" USDT");
+}
+
+function updateTradePreview(){
+  var mEl=document.getElementById("trMargin");
+  var lEl=document.getElementById("trLev");
+  var lLbl=document.getElementById("trLevVal");
+  var box=document.getElementById("trPreview");
+  if(!mEl||!lEl||!box)return;
+  var m=Math.max(0,+mEl.value||0);
+  var l=Math.min(200,Math.max(1,parseInt(lEl.value,10)||1));
+  if(lLbl)lLbl.textContent=l+"x";
+  var px=getPrice(S.pair);
+  var posSize=m*l;
+  var liqLong=px*(1 - 0.9/l);
+  var liqShort=px*(1 + 0.9/l);
+  box.innerHTML=
+    '<div class="stat-line"><span class="mu">Precio actual ('+S.pair+')</span><b>$'+f(px,px<50?2:2)+'</b></div>'+
+    '<div class="stat-line"><span class="mu">Tamaño de posición</span><b>'+f(posSize,2)+' USDT</b></div>'+
+    '<div class="stat-line"><span class="mu">Liquidación aprox. LONG</span><span class="dn">$'+f(Math.max(0,liqLong),2)+'</span></div>'+
+    '<div class="stat-line"><span class="mu">Liquidación aprox. SHORT</span><span class="dn">$'+f(liqShort,2)+'</span></div>'+
+    (l>=50?'<div class="warn" style="margin-top:8px">Apalancamiento '+l+'x: una variación cercana al '+f(90/l,2)+'% en contra puede liquidar el margen.</div>':'');
+}
+
 var V={
 cartera:function(){
  var bal=S.hide?"••••••":f(S.bal,4);
+ var locked=S.positions.reduce(function(acc,p){return acc+p.margin},0);
  return '<h1>Cartera <button onclick="mHist()">Historial</button></h1>'+
  '<div class="card"><span class="mu">Saldo disponible ('+profile.username+')</span> <button style="padding:2px 8px" onclick="S.hide=!S.hide;saveState();go()" aria-label="Mostrar u ocultar saldo">'+(S.hide?"Mostrar":"Ocultar")+'</button>'+
- '<div class="big">'+bal+' <span class="mu" style="font-size:16px">USDT</span></div><p class="mu">Perfil: '+profile.name+' · Saldo de práctica</p>'+
- '<div class="row"><button class="pri" onclick="mDep()">Depósito</button><button onclick="mRet()">Retirar</button><button onclick="toast(\'Conversión simulada\')">Convertir</button></div></div>'+
- '<div class="card"><b>Mis activos</b><div class="item" style="border:0"><i>$</i><div><b>USDT</b><small>Tether (simulado)</small></div><b>'+f(S.bal,4)+'</b></div></div>'},
+ '<div class="big">'+bal+' <span class="mu" style="font-size:16px">USDT</span></div><p class="mu">En margen abierto: '+f(locked,2)+' USDT · Perfil: '+profile.name+'</p>'+
+ '<div class="row"><button class="pri" onclick="mDep()">Depósito</button><button onclick="mRet()">Retirar</button><button onclick="S.view=\'trading\';go()">Ir a Trading</button></div></div>'+
+ '<div class="card"><b>Mis activos</b><div class="item" style="border:0"><i>$</i><div><b>USDT</b><small>Tether (simulador)</small></div><b>'+f(S.bal,4)+'</b></div></div>'},
 trading:function(){
- var c=A.map(function(a,i){var p=hist[i],ch=(p[p.length-1]/p[0]-1)*100;return '<div class="card"><b>'+a[0]+'</b> <span class="mu">'+a[1]+'</span><div style="font-size:20px;font-weight:700;margin:8px 0">'+f(p[p.length-1],a[2]<1?6:2)+' $</div><div style="display:flex;justify-content:space-between;align-items:end"><span class="'+(ch<0?"dn":"up")+'">'+f(ch,2)+' %</span>'+spark(p,ch>=0)+'</div></div>'}).join("");
+ var chips=A.map(function(a){
+   return '<span class="pair-chip '+(a[0]===S.pair?"active":"")+'" onclick="S.pair=\''+a[0]+'\';saveState();go()">'+a[0]+'</span>';
+ }).join("");
+ var openHtml="";
+ if(S.positions.length){
+   openHtml='<div class="card"><b>Posiciones abiertas ('+S.positions.length+')</b>'+
+   S.positions.map(function(p){
+     var cur=getPrice(p.pair);
+     var pnl=p.side==="LONG"?(cur-p.entry)*p.qty:(p.entry-cur)*p.qty;
+     return '<div class="pos-card">'+
+       '<div style="display:flex;justify-content:space-between;align-items:center"><b>'+p.pair+' · '+p.side+' '+p.lev+'x</b><b class="'+(pnl>=0?"up":"dn")+'">'+(pnl>=0?"+":"")+f(pnl,2)+' USDT</b></div>'+
+       '<div class="mu" style="font-size:12px;margin-top:4px">Margen: '+f(p.margin,2)+' $ · Entrada: $'+f(p.entry,2)+' · Actual: $'+f(cur,2)+' · Liq: $'+f(p.liq,2)+'</div>'+
+       '<button style="margin-top:8px;width:100%" onclick="closePos('+p.id+')">Cerrar posición</button>'+
+     '</div>';
+   }).join("")+'</div>';
+ }
+ var c=A.map(function(a,i){
+   var p=hist[i],ch=(p[p.length-1]/p[0]-1)*100;
+   return '<div class="card" onclick="S.pair=\''+a[0]+'\';saveState();go()"><b>'+a[0]+'</b> <span class="mu">'+a[1]+'</span><div style="font-size:20px;font-weight:700;margin:8px 0">'+f(p[p.length-1],2)+' $</div><div style="display:flex;justify-content:space-between;align-items:end"><span class="'+(ch<0?"dn":"up")+'">'+f(ch,2)+' %</span>'+spark(p,ch>=0)+'</div></div>';
+ }).join("");
  var h=H.map(function(x){return '<div style="background:'+(x[1]<0?"#7a3a4a":"#1f7a55")+'">'+x[0]+'<small>'+(x[1]>0?"+":"")+f(x[1],2)+' %</small></div>'}).join("");
- return '<h1>Trading</h1><div class="grid2">'+c+'</div><div class="card"><b>Mapa de calor</b> <span class="mu">24 horas</span><div class="heat" style="margin-top:12px">'+h+'</div></div>'},
+ return '<h1>Trading</h1>'+
+ '<div class="card"><b>Operar con apalancamiento (1x – 200x)</b><div class="mu" style="font-size:12px;margin:4px 0 8px">Saldo disponible: <b>'+f(S.bal,2)+' USDT</b></div>'+
+ '<div>'+chips+'</div>'+
+ '<label>Margen (USDT)</label><input type="number" id="trMargin" min="1" step="1" value="'+S.margin+'" oninput="updateTradePreview()">'+
+ '<label>Apalancamiento: <b id="trLevVal">'+S.lev+'x</b> (1x a 200x)</label><input type="range" id="trLev" min="1" max="200" step="1" value="'+S.lev+'" oninput="updateTradePreview()">'+
+ '<div id="trPreview" style="margin-top:8px"></div>'+
+ '<div class="row" style="margin-top:12px"><button class="long" onclick="openPos(\'LONG\')">Comprar / Long</button><button class="short" onclick="openPos(\'SHORT\')">Vender / Short</button></div>'+
+ '</div>'+
+ openHtml+
+ '<div class="grid2">'+c+'</div>'+
+ '<div class="card"><b>Mapa de calor</b> <span class="mu">24 horas</span><div class="heat" style="margin-top:12px">'+h+'</div></div>';
+},
 rendimientos:function(){
  function c(n,s,r,k){return '<div class="card" tabindex="0" role="button" style="margin:0" onclick="mCalc(\''+n+'\','+k+')"><b>'+n+'</b> <span class="mu">'+s+'</span><div class="up" style="font-size:20px;font-weight:700;margin:10px 0 4px">'+r+'</div><span class="mu">al día</span><p class="mu" style="margin:8px 0 0">Calcular ›</p></div>'}
  return '<h1>Rendimientos</h1><div class="card hero"><span class="mu">Depósitos a plazo fijo (simulador)</span><h2>Pagos cada 24 horas</h2><span class="mu">Elige una moneda y un plazo para simular cómo crece una tasa diaria.</span></div>'+
@@ -165,33 +287,10 @@ function go(){
  location.hash=S.view;
  document.getElementById("hdrAv").textContent=profile.initial;
  document.getElementById("v").innerHTML=V[S.view]();
- document.getElementById("nav").innerHTML=TABS.map(function(t){return '<button aria-current="'+(t[0]===S.view)+'" onclick="S.view=\''+t[0]+'\';go();window.scrollTo(0,0)"><span>'+t[1]+'</span>'+t[2]+'</button>'}).join("")}
+ document.getElementById("nav").innerHTML=TABS.map(function(t){return '<button aria-current="'+(t[0]===S.view)+'" onclick="S.view=\''+t[0]+'\';go();window.scrollTo(0,0)"><span>'+t[1]+'</span>'+t[2]+'</button>'}).join("");
+ if(S.view==="trading")updateTradePreview();
+}
 function modal(h){var m=document.getElementById("modal");m.innerHTML='<div class="modal" onclick="if(event.target===this)closeM()"><div class="sheet" role="dialog" aria-modal="true">'+h+'</div></div>'}
 function closeM(){document.getElementById("modal").innerHTML=""}
 function addHist(tipo,monto){
   S.history.unshift({tipo:tipo,monto:monto,fecha:new Date().toLocaleTimeString("es",{hour:"2-digit",minute:"2-digit"})});
-  if(S.history.length>20)S.history.pop();
-}
-function mHist(){
-  var rows=S.history.length ? S.history.map(function(x){return '<div class="item"><div><b>'+x.tipo+'</b><small>'+x.fecha+'</small></div><b>'+f(x.monto,2)+' USDT</b></div>'}).join("") : '<p class="mu">Aún no hay movimientos simulados en este perfil.</p>';
-  modal('<b style="font-size:18px">Historial de '+profile.username+'</b><div style="margin-top:10px">'+rows+'</div><button style="width:100%;margin-top:14px" onclick="closeM()">Cerrar</button>');
-}
-function mDep(){modal('<b style="font-size:18px">Depósito simulado</b><label>Monto en USDT</label><input type="number" id="a" value="100" min="1"><p class="mu">Solo suma saldo de demostración.</p><div class="row"><button onclick="closeM()">Cancelar</button><button class="pri" onclick="var x=Math.max(0,+document.getElementById(\'a\').value||0);if(x<=0){toast(\'Monto no válido\');return}S.bal+=x;addHist(\'Depósito simulado +\',x);saveState();closeM();go();toast(\'Depósito simulado\')">Depositar</button></div>')}
-function mRet(){modal('<b style="font-size:18px">Retiro simulado</b><label>Monto en USDT</label><input type="number" id="a" value="10" min="1"><p class="mu">Disponible: '+f(S.bal,4)+' USDT</p><div class="row"><button onclick="closeM()">Cancelar</button><button class="pri" onclick="var x=+document.getElementById(\'a\').value||0;if(x>S.bal||x<=0){toast(\'Monto no válido\');return}S.bal-=x;addHist(\'Retiro simulado -\',x);saveState();closeM();go();toast(\'Retiro simulado\')">Retirar</button></div>')}
-function mCalc(n,r){
- modal('<b style="font-size:18px">Calculadora de '+n+'</b><label>Monto: <span id="la">100</span> $</label><input type="range" id="a" min="10" max="1000" step="10" value="100" oninput="calc()"><label>Plazo: <span id="ld">30</span> días</label><input type="range" id="d" min="1" max="90" value="30" oninput="calc()"><label>Rendimiento diario: <span id="lr">'+r+'</span> %</label><input type="range" id="r" min="0.1" max="12.5" step="0.1" value="'+r+'" oninput="calc()"><div class="card" style="margin:14px 0 0"><div class="mu">Con interés simple</div><b id="o1"></b><div class="mu" style="margin-top:8px">Reinvirtiendo cada día</div><b id="o2" class="up"></b></div><div class="warn" id="o3"></div><button style="width:100%;margin-top:12px" onclick="closeM()">Cerrar</button>');calc()}
-function calc(){
- var a=+document.getElementById("a").value,d=+document.getElementById("d").value,r=+document.getElementById("r").value/100;
- document.getElementById("la").textContent=a;document.getElementById("ld").textContent=d;document.getElementById("lr").textContent=f(r*100,1);
- var s=a*(1+r*d),c=a*Math.pow(1+r,d);
- document.getElementById("o1").textContent=f(s,2)+" $";document.getElementById("o2").textContent=f(c,2)+" $ (x"+f(c/a,1)+")";
- var y=a*Math.pow(1+r,365);
- document.getElementById("o3").textContent="A este ritmo, "+f(a,0)+" $ serían "+(y>1e15?"más de mil billones de dólares":f(y,0)+" $")+" en un año. Ninguna inversión real genera eso, y por eso una promesa así es señal de alarma.";
-}
-window.addEventListener("hashchange",function(){var h=location.hash.slice(1);if(V[h]&&h!==S.view){S.view=h;go()}});
-setInterval(function(){hist.forEach(function(p){var v=p[p.length-1]*(1+(Math.random()-.5)*.004);p.push(v);p.shift()});if(S.view==="trading"&&!document.getElementById("modal").innerHTML)go()},2500);
-try{if(window.Telegram&&Telegram.WebApp){Telegram.WebApp.ready();Telegram.WebApp.expand();try{Telegram.WebApp.setHeaderColor("#0a0f1a");Telegram.WebApp.setBackgroundColor("#0a0f1a")}catch(e2){}}}catch(e){}
-var h0=location.hash.slice(1);if(V[h0])S.view=h0;go();
-</script>
-</body>
-</html>
