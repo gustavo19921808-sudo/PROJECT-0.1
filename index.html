@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="es">
 <head>
 <meta charset="utf-8">
@@ -17,7 +17,8 @@ body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 "Segoe UI",syst
 header{display:flex;align-items:center;gap:10px;padding:14px 0;border-bottom:1px solid var(--line);margin:0 -16px 16px;padding-inline:16px}
 .logo{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,#1e6bff,#5cc8ff);display:grid;place-items:center;font-weight:800;color:#fff}
 header b{font-size:17px;letter-spacing:.04em}header small{display:block;color:var(--mu);font-size:11px}
-.sp{flex:1}.av{width:34px;height:34px;border-radius:50%;background:var(--ic);display:grid;place-items:center;font-weight:700;color:var(--ac)}
+.sp{flex:1}
+.av{width:36px;height:36px;border-radius:50%;background:var(--ic);display:grid;place-items:center;font-weight:700;color:var(--ac);border:1px solid var(--line);padding:0}
 .demo{background:#3a2d0a;color:#ffd166;font-size:12.5px;padding:8px 12px;border-radius:10px;margin-bottom:14px}
 h1{font-size:30px;margin:6px 0 14px;display:flex;justify-content:space-between;align-items:center}
 h1 button{font-size:13px}
@@ -33,6 +34,8 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px so
 .item{display:flex;align-items:center;gap:12px;padding:13px 0;border-top:1px solid var(--line);cursor:pointer}
 .item:first-child{border-top:0}.item i{width:38px;height:38px;border-radius:11px;background:var(--ic);display:grid;place-items:center;font-style:normal;color:var(--ac)}
 .item div{flex:1}.item small{display:block;color:var(--mu)}
+.prof-box{display:flex;align-items:center;gap:14px;padding-bottom:14px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+.prof-av{width:48px;height:48px;border-radius:50%;background:var(--ic);color:var(--ac);display:grid;place-items:center;font-size:20px;font-weight:700;flex-shrink:0}
 .hero{background:linear-gradient(135deg,#102b4a,#16435f);border-color:#24557a}
 .hero h2{font-size:26px;margin:4px 0 6px}
 .heat{display:flex;flex-wrap:wrap;gap:4px}.heat div{border-radius:8px;padding:10px 6px;text-align:center;font-weight:700;font-size:13px;color:#fff;flex:1 1 28%}
@@ -48,13 +51,17 @@ input[type=number]{width:100%;font:inherit;color:var(--tx);background:var(--bg);
 input[type=range]{width:100%;accent-color:var(--ac)}
 .warn{background:#3b1515;color:#ffb4b4;border-radius:12px;padding:10px 12px;font-size:13.5px;margin-top:12px}
 #toast{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:var(--ac);color:#fff;padding:8px 16px;border-radius:20px;font-size:14px;display:none;z-index:9}
-.scroll{overflow-x:auto}
 </style>
 </head>
 <body>
 <div id="toast" role="status"></div>
 <div id="app">
-<header><div class="logo">E</div><div><b>ERA DEMO</b><small>Réplica educativa</small></div><div class="sp"></div><div class="av">G</div></header>
+<header>
+  <div class="logo">E</div>
+  <div><b>ERA DEMO</b><small>Réplica educativa</small></div>
+  <div class="sp"></div>
+  <button class="av" id="hdrAv" onclick="S.view='menu';go();window.scrollTo(0,0)" aria-label="Abrir perfil">U</button>
+</header>
 <div class="demo">Maqueta para aprender. Los precios, saldos y comisiones son simulados y no hay dinero real.</div>
 <main id="v"></main>
 </div>
@@ -62,52 +69,115 @@ input[type=range]{width:100%;accent-color:var(--ac)}
 <div id="modal"></div>
 
 <script>
+var BOT_USERNAME="Xprojct_bot";
 var TABS=[["cartera","▣","Cartera"],["trading","▥","Trading"],["rendimientos","↗","Rendimientos"],["socios","☺","Socios"],["menu","≡","Menú"]];
-var S={bal:0.74498451,hide:false,view:"cartera"};
+
+function getTgUser(){
+  try{
+    if(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initDataUnsafe&&Telegram.WebApp.initDataUnsafe.user){
+      return Telegram.WebApp.initDataUnsafe.user;
+    }
+  }catch(e){}
+  return null;
+}
+
+var tgUser=getTgUser();
+var profile={
+  id: tgUser && tgUser.id ? String(tgUser.id) : "invitado",
+  name: tgUser ? [tgUser.first_name,tgUser.last_name].filter(Boolean).join(" ") : "Usuario Invitado",
+  username: tgUser && tgUser.username ? "@"+tgUser.username : "@sin_usuario",
+  initial: (tgUser && tgUser.first_name ? tgUser.first_name[0] : "U").toUpperCase()
+};
+
+var storageKey="era_demo_state_"+profile.id;
+var S={bal:100,hide:false,view:"cartera",history:[]};
+try{
+  var saved=localStorage.getItem(storageKey);
+  if(saved){
+    var parsed=JSON.parse(saved);
+    if(typeof parsed.bal==="number")S.bal=parsed.bal;
+    if(typeof parsed.hide==="boolean")S.hide=parsed.hide;
+    if(Array.isArray(parsed.history))S.history=parsed.history;
+  }
+}catch(e){}
+
+function saveState(){
+  try{localStorage.setItem(storageKey,JSON.stringify({bal:S.bal,hide:S.hide,history:S.history}))}catch(e){}
+}
+
 var A=[["BTC","Bitcoin",46441.78],["ETH","Ethereum",1413.22],["SOL","Solana",59.1],["GRAM","Gram",0.765621]];
 var H=[["BTC",-2.2],["ETH",-2.75],["SOL",-1.89],["XRP",-0.27],["BNB",-2.25],["HYPE",-0.66],["ZEC",-1.76],["NEAR",6.48],["DOGE",-1.56],["TRUMP",0.95],["ENA",2.52],["XAUT",0.52],["LTC",0.93]];
 var hist=A.map(function(a){var p=[],v=a[2];for(var i=0;i<24;i++){v*=1+(Math.random()-.5)*.012;p.push(v)}return p});
 var LV=[10,6,4,3,2,2,1,1,1,0.5];
+
 function f(n,d){return n.toLocaleString("es",{minimumFractionDigits:d,maximumFractionDigits:d})}
 function toast(t){var e=document.getElementById("toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(function(){e.style.display="none"},2200)}
 function spark(p,up){var mn=Math.min.apply(0,p),mx=Math.max.apply(0,p),w=110,h=34;var pts=p.map(function(v,i){return (i*w/(p.length-1)).toFixed(1)+","+(h-(v-mn)/(mx-mn||1)*h).toFixed(1)}).join(" ");return '<svg width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'" aria-hidden="true"><polyline fill="none" stroke="'+(up?"var(--up)":"var(--dn)")+'" stroke-width="2" points="'+pts+'"/></svg>'}
 function item(ic,t,s,act){return '<div class="item" tabindex="0" role="button" onclick="'+act+'"><i>'+ic+'</i><div><b>'+t+'</b><small>'+s+'</small></div><span class="mu">›</span></div>'}
+function refLink(){return "https://t.me/"+BOT_USERNAME+"?start=ref_"+profile.id}
+function copyRef(){
+  var link=refLink();
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(link).then(function(){toast("Enlace copiado")}).catch(function(){toast(link)});
+  }else{
+    toast("Enlace listo: "+link);
+  }
+}
 
 var V={
 cartera:function(){
- var bal=S.hide?"••••••":f(S.bal,8);
- return '<h1>Cartera <button onclick="toast(\'Historial vacío en la demo\')">Historial</button></h1>'+
- '<div class="card"><span class="mu">Saldo disponible</span> <button style="padding:2px 8px" onclick="S.hide=!S.hide;go()" aria-label="Mostrar u ocultar saldo">'+(S.hide?"Mostrar":"Ocultar")+'</button>'+
- '<div class="big">'+bal+' <span class="mu" style="font-size:16px">USDT</span></div><p class="mu">Fondos disponibles, sin depósitos a plazo abiertos</p>'+
+ var bal=S.hide?"••••••":f(S.bal,4);
+ return '<h1>Cartera <button onclick="mHist()">Historial</button></h1>'+
+ '<div class="card"><span class="mu">Saldo disponible ('+profile.username+')</span> <button style="padding:2px 8px" onclick="S.hide=!S.hide;saveState();go()" aria-label="Mostrar u ocultar saldo">'+(S.hide?"Mostrar":"Ocultar")+'</button>'+
+ '<div class="big">'+bal+' <span class="mu" style="font-size:16px">USDT</span></div><p class="mu">Perfil: '+profile.name+' · Saldo de práctica</p>'+
  '<div class="row"><button class="pri" onclick="mDep()">Depósito</button><button onclick="mRet()">Retirar</button><button onclick="toast(\'Conversión simulada\')">Convertir</button></div></div>'+
- '<div class="card"><b>Mis activos</b><div class="item" style="border:0"><i>$</i><div><b>USDT</b><small>Tether</small></div><b>'+f(S.bal,4)+'</b></div></div>'},
+ '<div class="card"><b>Mis activos</b><div class="item" style="border:0"><i>$</i><div><b>USDT</b><small>Tether (simulado)</small></div><b>'+f(S.bal,4)+'</b></div></div>'},
 trading:function(){
  var c=A.map(function(a,i){var p=hist[i],ch=(p[p.length-1]/p[0]-1)*100;return '<div class="card"><b>'+a[0]+'</b> <span class="mu">'+a[1]+'</span><div style="font-size:20px;font-weight:700;margin:8px 0">'+f(p[p.length-1],a[2]<1?6:2)+' $</div><div style="display:flex;justify-content:space-between;align-items:end"><span class="'+(ch<0?"dn":"up")+'">'+f(ch,2)+' %</span>'+spark(p,ch>=0)+'</div></div>'}).join("");
  var h=H.map(function(x){return '<div style="background:'+(x[1]<0?"#7a3a4a":"#1f7a55")+'">'+x[0]+'<small>'+(x[1]>0?"+":"")+f(x[1],2)+' %</small></div>'}).join("");
  return '<h1>Trading</h1><div class="grid2">'+c+'</div><div class="card"><b>Mapa de calor</b> <span class="mu">24 horas</span><div class="heat" style="margin-top:12px">'+h+'</div></div>'},
 rendimientos:function(){
  function c(n,s,r,k){return '<div class="card" tabindex="0" role="button" style="margin:0" onclick="mCalc(\''+n+'\','+k+')"><b>'+n+'</b> <span class="mu">'+s+'</span><div class="up" style="font-size:20px;font-weight:700;margin:10px 0 4px">'+r+'</div><span class="mu">al día</span><p class="mu" style="margin:8px 0 0">Calcular ›</p></div>'}
- return '<h1>Rendimientos</h1><div class="card hero"><span class="mu">Depósitos a plazo fijo</span><h2>Pagos cada 24 horas</h2><span class="mu">Elige una moneda y un plazo. El rendimiento se abona al saldo disponible.</span></div>'+
+ return '<h1>Rendimientos</h1><div class="card hero"><span class="mu">Depósitos a plazo fijo (simulador)</span><h2>Pagos cada 24 horas</h2><span class="mu">Elige una moneda y un plazo para simular cómo crece una tasa diaria.</span></div>'+
  '<div class="grid2">'+c("USDT","BEP20","9,3–12,5 %",10)+c("USDT","TRC20","7,7–9,9 %",8)+c("GRAM","Gram","según plazo",5)+c("XAUT","Oro","según plazo",3)+'</div>'},
 socios:function(){
  var r=LV.map(function(p,i){return '<tr><td>Nivel '+(i+1)+'</td><td>'+f(p,1)+' %</td><td>'+f(p*10,2)+' $</td></tr>'}).join("");
  var t=LV.reduce(function(a,b){return a+b},0);
- return '<h1>Socios</h1><div class="card"><b>Tu enlace</b><p class="mu" style="word-break:break-all">https://t.me/era_demo_bot?start=ref_demo123</p><button class="pri" onclick="toast(\'Enlace copiado (simulado)\')">Copiar enlace</button></div>'+
+ return '<h1>Socios</h1><div class="card"><b>Tu enlace ('+profile.username+')</b><p class="mu" style="word-break:break-all">'+refLink()+'</p><button class="pri" onclick="copyRef()">Copiar enlace</button></div>'+
  '<div class="card"><b>Comisiones por nivel</b><p class="mu">Ejemplo: cada persona de tu red deposita 1.000 $.</p><table><tr><th>Nivel</th><th>Comisión</th><th>Ganas</th></tr>'+r+'</table><p>Total repartido hacia arriba: <b>'+f(t,1)+' %</b> de cada depósito.</p></div>'+
  '<div class="warn">Qué enseña esto: la plataforma paga las comisiones con los depósitos de quienes entran después, no con ganancias de inversión. Si no entran nuevos depósitos, el sistema se queda sin con qué pagar.</div>'},
 menu:function(){
- return '<h1>Menú</h1><div class="card"><b>Perfil</b>'+item("🔔","Notificaciones","Actividad de la cartera","toast(\'Sin notificaciones\')")+item("⚙","Ajustes","Moneda de valoración y animación","toast(\'Ajustes de demo\')")+item("⬆","Retiro automático","USDT · BEP20","toast(\'Simulado\')")+item("★","Favoritos","Activos que sigues","toast(\'Sin favoritos\')")+item("📈","Mis estadísticas","Volúmenes y abonos","toast(\'Sin datos\')")+'</div>'+
- '<div class="card"><b>Comunidad y ayuda</b>'+item("👥","Programa de socios","Diez niveles, enlace y comisiones","S.view=\'socios\';go()")+item("🎓","Academia","Futuros y rendimientos en historias","toast(\'Próximamente\')")+item("🧮","Herramientas","Calculadora de riesgo y glosario","mCalc(\'USDT\',10)")+item("?","Soporte","Contactar con el equipo","toast(\'Soporte de demo\')")+'</div>'}
+ return '<h1>Menú</h1><div class="card"><b>Perfil</b>'+
+ '<div class="prof-box" style="margin-top:10px"><div class="prof-av">'+profile.initial+'</div><div><b>'+profile.name+'</b><small class="mu" style="display:block">'+profile.username+' · ID: '+profile.id+'</small></div></div>'+
+ item("🔔","Notificaciones","Actividad de la cartera","toast(\'Sin notificaciones nuevas\')")+
+ item("⚙","Ajustes","Moneda de valoración y animación","toast(\'Ajustes guardados para '+profile.username+'\')")+
+ item("⬆","Retiro automático","USDT · BEP20 (simulado)","toast(\'Función simulada\')")+
+ item("★","Favoritos","Activos que sigues","toast(\'Sin favoritos aún\')")+
+ item("📈","Mis estadísticas","Volúmenes y abonos de práctica","mHist()")+'</div>'+
+ '<div class="card"><b>Comunidad y ayuda</b>'+
+ item("👥","Programa de socios","Diez niveles, enlace y comisiones","S.view=\'socios\';go()")+
+ item("🎓","Academia","Futuros y rendimientos en historias","toast(\'Próximamente\')")+
+ item("🧮","Herramientas","Calculadora de riesgo y glosario","mCalc(\'USDT\',10)")+
+ item("?","Soporte","Contactar con el equipo","toast(\'Soporte de demo\')")+'</div>'}
 };
 
 function go(){
  location.hash=S.view;
+ document.getElementById("hdrAv").textContent=profile.initial;
  document.getElementById("v").innerHTML=V[S.view]();
  document.getElementById("nav").innerHTML=TABS.map(function(t){return '<button aria-current="'+(t[0]===S.view)+'" onclick="S.view=\''+t[0]+'\';go();window.scrollTo(0,0)"><span>'+t[1]+'</span>'+t[2]+'</button>'}).join("")}
 function modal(h){var m=document.getElementById("modal");m.innerHTML='<div class="modal" onclick="if(event.target===this)closeM()"><div class="sheet" role="dialog" aria-modal="true">'+h+'</div></div>'}
 function closeM(){document.getElementById("modal").innerHTML=""}
-function mDep(){modal('<b style="font-size:18px">Depósito simulado</b><label>Monto en USDT</label><input type="number" id="a" value="100" min="1"><p class="mu">Solo suma saldo de demostración.</p><div class="row"><button onclick="closeM()">Cancelar</button><button class="pri" onclick="S.bal+=Math.max(0,+document.getElementById(\'a\').value||0);closeM();go();toast(\'Depósito simulado\')">Depositar</button></div>')}
-function mRet(){modal('<b style="font-size:18px">Retiro simulado</b><label>Monto en USDT</label><input type="number" id="a" value="10" min="1"><p class="mu">Disponible: '+f(S.bal,4)+' USDT</p><div class="row"><button onclick="closeM()">Cancelar</button><button class="pri" onclick="var x=+document.getElementById(\'a\').value||0;if(x>S.bal||x<=0){toast(\'Monto no válido\');return}S.bal-=x;closeM();go();toast(\'Retiro simulado\')">Retirar</button></div>')}
+function addHist(tipo,monto){
+  S.history.unshift({tipo:tipo,monto:monto,fecha:new Date().toLocaleTimeString("es",{hour:"2-digit",minute:"2-digit"})});
+  if(S.history.length>20)S.history.pop();
+}
+function mHist(){
+  var rows=S.history.length ? S.history.map(function(x){return '<div class="item"><div><b>'+x.tipo+'</b><small>'+x.fecha+'</small></div><b>'+f(x.monto,2)+' USDT</b></div>'}).join("") : '<p class="mu">Aún no hay movimientos simulados en este perfil.</p>';
+  modal('<b style="font-size:18px">Historial de '+profile.username+'</b><div style="margin-top:10px">'+rows+'</div><button style="width:100%;margin-top:14px" onclick="closeM()">Cerrar</button>');
+}
+function mDep(){modal('<b style="font-size:18px">Depósito simulado</b><label>Monto en USDT</label><input type="number" id="a" value="100" min="1"><p class="mu">Solo suma saldo de demostración.</p><div class="row"><button onclick="closeM()">Cancelar</button><button class="pri" onclick="var x=Math.max(0,+document.getElementById(\'a\').value||0);if(x<=0){toast(\'Monto no válido\');return}S.bal+=x;addHist(\'Depósito simulado +\',x);saveState();closeM();go();toast(\'Depósito simulado\')">Depositar</button></div>')}
+function mRet(){modal('<b style="font-size:18px">Retiro simulado</b><label>Monto en USDT</label><input type="number" id="a" value="10" min="1"><p class="mu">Disponible: '+f(S.bal,4)+' USDT</p><div class="row"><button onclick="closeM()">Cancelar</button><button class="pri" onclick="var x=+document.getElementById(\'a\').value||0;if(x>S.bal||x<=0){toast(\'Monto no válido\');return}S.bal-=x;addHist(\'Retiro simulado -\',x);saveState();closeM();go();toast(\'Retiro simulado\')">Retirar</button></div>')}
 function mCalc(n,r){
  modal('<b style="font-size:18px">Calculadora de '+n+'</b><label>Monto: <span id="la">100</span> $</label><input type="range" id="a" min="10" max="1000" step="10" value="100" oninput="calc()"><label>Plazo: <span id="ld">30</span> días</label><input type="range" id="d" min="1" max="90" value="30" oninput="calc()"><label>Rendimiento diario: <span id="lr">'+r+'</span> %</label><input type="range" id="r" min="0.1" max="12.5" step="0.1" value="'+r+'" oninput="calc()"><div class="card" style="margin:14px 0 0"><div class="mu">Con interés simple</div><b id="o1"></b><div class="mu" style="margin-top:8px">Reinvirtiendo cada día</div><b id="o2" class="up"></b></div><div class="warn" id="o3"></div><button style="width:100%;margin-top:12px" onclick="closeM()">Cerrar</button>');calc()}
 function calc(){
